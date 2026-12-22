@@ -1,0 +1,90 @@
+﻿HorloSync 1.0.6
+© S.BAILLEUL - Dec 2026 - Freeware
+
+CRÉER LE SETUP
+  1. Décompressez tout le .zip dans un dossier local (par exemple C:\Dev\HorloSync).
+  2. Double-cliquez sur COMPILER.cmd.
+     La première fois, Rust 1.77.2 est téléchargé. Il s'installe à côté de votre
+     version habituelle et ne la remplace pas.
+  3. Double-cliquez sur CREER_SETUP.cmd.
+     Résultat : livraison\HorloSync-Setup.exe
+
+  Pourquoi Rust 1.77.2 : c'est la dernière version dont les programmes
+  fonctionnent encore sur Windows Server 2012 et 2012 R2.
+
+  Si vous modifiez le code, relancez COMPILER.cmd avant CREER_SETUP.cmd.
+
+INSTALLER
+  Double-clic sur HorloSync-Setup.exe, en administrateur.
+  Un écran de démarrage s'affiche 2 à 3 secondes, jamais en mode silencieux.
+  Installation silencieuse (GPO, télédistribution) :
+     HorloSync-Setup.exe /VERYSILENT /NORESTART
+  Désinstallation : Paramètres Windows, Applications.
+  Réinstaller par-dessus conserve les réglages et le journal.
+
+CE QUI EST INSTALLÉ
+  C:\Program Files\HorloSync\HorloSync.exe   le programme (service et icône)
+  Service Windows « HorloSync »              mesure et corrige l'heure
+  HKLM\SOFTWARE\HorloSync                    réglages
+  C:\ProgramData\HorloSync\journal.csv       journal, 90 jours par défaut
+
+DÉPLOYER DES RÉGLAGES PAR GPO (préférences de Registre, HKLM\SOFTWARE\HorloSync)
+  Mode                     DWORD     0 automatique, 1 domaine, 2 Internet
+  Serveurs                 MULTI_SZ  serveurs Internet, dans l'ordre d'essai
+  IntervalleMinutes        DWORD     180 par défaut (de 5 à 10080)
+  SynchroAuDemarrage       DWORD     1 oui, 0 non
+  SynchroAuReveil          DWORD     1 oui, 0 non
+  ConfirmerAuDelaSecondes  DWORD     300 par défaut, 0 = jamais demander
+  JournalJours             DWORD     90 par défaut (de 7 à 3650)
+  AlerterEchecs            DWORD     1 oui, 0 non
+  NotifierSucces           DWORD     1 oui, 0 non
+  ProtectionAntiQuitter    DWORD     1 oui, 0 non
+  Le service les relit à son redémarrage. « Démarrer avec Windows » se règle
+  dans l'application, car il modifie aussi le service et la clé Run.
+
+RÉSEAU
+  PC du domaine : UDP 123 vers les contrôleurs de domaine.
+  PC hors domaine et contrôleur principal (PDC) : UDP 123 vers Internet.
+
+PROTECTION ANTI-QUITTER
+  L'icône fermée de force revient en quelques secondes. Le journal (source
+  « Anti-Quitter ») note chaque relance, ou l'échec avec son code Windows.
+
+HORLOGE DU BUREAU
+  Option personnelle, désactivée à l'installation : page « Horloge du bureau »
+  ou clic droit sur la pendule. Réglages de chaque utilisateur dans
+  HKCU\Software\HorloSync\Bureau, conservés après une désinstallation.
+
+SERVEURS INTERNET
+  Page Serveurs, bouton « Choisir dans une liste » : 8 serveurs publics à cocher,
+  6 au plus. Les serveurs de Google (time.google.com, time1 à time4) s'utilisent
+  seuls : les choisir retire les autres, et inversement.
+  Une liste imposée par GPO n'est pas corrigée : évitez-y ce mélange.
+  ptbtime1.ptb.de : la PTB demande à être prévenue (ntp-admin@ptb.de).
+
+JOURNAL
+  Durée au choix dans Réglages : 30, 90, 180 ou 365 jours.
+  5 000 lignes au plus, même si aucun serveur ne répond : les plus anciennes
+  partent en premier. Avec une vérification toutes les 30 minutes, ce plafond
+  est atteint au bout d'environ 100 jours.
+  Les échecs identiques qui se suivent sont regroupés : la date est celle du
+  dernier, la colonne « Depuis » celle du premier, « Nombre » leur total.
+
+CONTRÔLEURS DE DOMAINE MASQUÉS
+  L'écran, le Registre et le journal n'indiquent que « primaire » ou
+  « secondaire ». Page Serveurs, bouton « Démasquer » : le code administrateur
+  affiche les noms DNS et adresses IPv4 pendant 5 minutes au plus.
+  Les noms enregistrés par la version 1.0.0 dans le journal sont masqués à la
+  première synchronisation. Les exports CSV déjà faits ne sont pas modifiés.
+
+CODE ADMINISTRATEUR
+  Son empreinte est dans prive\empreinte.rs, jamais le code lui-même.
+  Ce dossier n'est pas publié sur GitHub. Sans lui, HorloSync se compile et
+  fonctionne, mais les contrôleurs de domaine restent toujours masqués :
+  c'est le cas du setup téléchargé sur GitHub.
+
+METTRE À JOUR DEPUIS UNE VERSION PRÉCÉDENTE
+  Lancez COMPILER.cmd, CREER_SETUP.cmd, puis le nouveau setup par-dessus
+  l'ancienne version. Réglages et journal sont conservés.
+
+L'aide complète est dans l'application : touche F1.

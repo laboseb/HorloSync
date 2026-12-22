@@ -1,0 +1,7 @@
+# Rust 1.77.2 : derniere version dont les programmes fonctionnent encore sur
+# Windows Server 2012 et 2012 R2 (a partir de 1.78, Rust exige Windows 10/2016).
+# rustup l'installe tout seul, a cote de votre version habituelle.
+[toolchain]
+channel = "1.77.2"
+profile = "minimal"
+targets = ["x86_64-pc-windows-msvc"]

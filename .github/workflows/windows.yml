@@ -1,0 +1,110 @@
+# Compile HorloSync et son setup sur une machine Windows de GitHub, les essaie,
+# puis publie une Release pour chaque nouvelle version de Cargo.toml.
+name: Compilation Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust 1.77.2
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.77.2 --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Tests
+        run: cargo +1.77.2 test --locked --target x86_64-pc-windows-msvc
+
+      - name: Compilation (COMPILER.cmd)
+        shell: cmd
+        run: call COMPILER.cmd /enchaine
+
+      - name: Inno Setup 7
+        shell: pwsh
+        run: |
+          $page = (Invoke-WebRequest -Uri 'https://jrsoftware.org/isdl.php' -UseBasicParsing).Content
+          $url = [regex]::Matches($page, 'href="([^"]+\.exe[^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -match '(innosetup-7|is7|is\.exe)' } | Select-Object -First 1
+          if (-not $url) { throw "Lien de téléchargement d'Inno Setup 7 introuvable" }
+          if ($url -notmatch '^https?://') { $url = [Uri]::new([Uri]'https://jrsoftware.org/', $url).AbsoluteUri }
+          Write-Host $url
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\is.exe" -UseBasicParsing
+          $dir = "$env:RUNNER_TEMP\InnoSetup7"
+          Start-Process "$env:RUNNER_TEMP\is.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER',"/DIR=$dir" -Wait
+          Write-Host "Version :" (Get-Item "$dir\ISCC.exe").VersionInfo.ProductVersion
+          & "$dir\ISCC.exe" installeur\HorloSync.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup a échoué" }
+
+      - name: Essai de l'écran de démarrage
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force essais | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $p = Start-Process livraison\HorloSync-Setup.exe -ArgumentList "/LOG=$pwd\essais\interactif.log" -PassThru
+          1..14 | ForEach-Object {
+            Start-Sleep -Milliseconds 500
+            try {
+              $z = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $b = New-Object System.Drawing.Bitmap $z.Width, $z.Height
+              [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+              $b.Save("$pwd\essais\ecran-{0:d2}.png" -f $_)
+            } catch { Write-Host "Capture impossible : $_" }
+          }
+          Get-Process HorloSync-Setup* -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          $j = Get-Content essais\interactif.log -Raw
+          if ($j -notmatch 'splash-\d+\.bmp') { throw "L'écran de démarrage n'a pas été affiché" }
+          if ($j -match 'Splash : ') { throw "Erreur dans l'écran de démarrage" }
+
+      - name: Essai d'installation et de désinstallation
+        shell: pwsh
+        run: |
+          $o = '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES'
+          $p = Start-Process livraison\HorloSync-Setup.exe -ArgumentList ($o + "/LOG=$pwd\essais\silencieux.log") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installation : code $($p.ExitCode)" }
+          if ((Get-Content essais\silencieux.log -Raw) -match 'splash-') { throw "Écran de démarrage affiché en mode silencieux" }
+          Start-Sleep 25
+          $s = Get-Service HorloSync
+          Write-Host "Service : $($s.Status), $($s.StartType)"
+          if ($s.Status -ne 'Running') { throw "Le service n'a pas démarré" }
+          Get-Process HorloSync | Format-Table Id, SessionId, StartTime
+          Get-Content C:\ProgramData\HorloSync\journal.csv -ErrorAction SilentlyContinue
+          Start-Process "$env:ProgramFiles\HorloSync\unins000.exe" -ArgumentList $o -Wait
+          Start-Sleep 8
+          if (Get-Service HorloSync -ErrorAction SilentlyContinue) { throw "Le service est resté après la désinstallation" }
+          if (Test-Path "$env:ProgramFiles\HorloSync\HorloSync.exe") { throw "Le programme est resté après la désinstallation" }
+
+      - name: Empreintes SHA-256
+        shell: pwsh
+        run: |
+          Get-FileHash livraison\*.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content livraison\SHA256SUMS.txt
+          Get-Content livraison\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HorloSync-windows
+          path: |
+            livraison/*
+            essais/*
+
+      - name: Publication de la Release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          gh release view "v$v" *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "La Release v$v existe déjà"; exit 0 }
+          gh release create "v$v" livraison\HorloSync-Setup.exe livraison\HorloSync.exe livraison\SHA256SUMS.txt --target $env:GITHUB_SHA --title "HorloSync $v" --notes-file .github\release-notes.md
+          exit $LASTEXITCODE

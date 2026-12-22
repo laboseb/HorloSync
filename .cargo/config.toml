@@ -1,0 +1,3 @@
+# Integre l'environnement C dans l'exe : aucun prerequis VC++ sur les postes.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

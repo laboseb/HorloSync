@@ -1,0 +1,36 @@
+[package]
+name = "horlosync"
+version = "1.0.6"
+edition = "2021"
+rust-version = "1.77"
+description = "HorloSync - synchronisation de l'heure du PC"
+authors = ["S.BAILLEUL"]
+
+[[bin]]
+name = "HorloSync"
+path = "src/main.rs"
+
+[features]
+# Reserve aux essais de mise au point ; jamais active dans COMPILER.cmd
+essai = []
+
+[dependencies.windows-sys]
+version = "=0.52.0"
+features = [
+  "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography",
+  "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Graphics_Dwm",
+  "Win32_Networking_ActiveDirectory", "Win32_Networking_WinSock",
+  "Win32_NetworkManagement_NetManagement", "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment",
+  "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_RemoteDesktop",
+  "Win32_System_Services", "Win32_System_SystemInformation", "Win32_System_Threading",
+  "Win32_System_Power", "Win32_System_Time", "Win32_UI_Controls_Dialogs", "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

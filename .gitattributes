@@ -1,0 +1,8 @@
+*.cmd -text
+*.iss -text
+LISEZ-MOI.txt -text
+*.rs text eol=lf
+*.res binary
+*.ico binary
+*.bmp binary
+*.png binary
